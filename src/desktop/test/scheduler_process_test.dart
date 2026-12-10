@@ -193,8 +193,12 @@ void main() {
         final result = await adapter.call('select', {'sessionId': _sessionId});
         final found = Map<String, dynamic>.from(result['found'] as Map);
         expect(
-          (found['Root'] as String).replaceAll('\\', '/'),
-          repository.path.replaceAll('\\', '/'),
+          // Windows TEMP may use an 8.3 alias while Git returns the long name.
+          await FileSystemEntity.identical(
+            found['Root'] as String,
+            repository.path,
+          ),
+          isTrue,
         );
       });
 
