@@ -1,6 +1,6 @@
 # Real JSON bridge -> Node metadata protocol -> Git discovery -> preferences ->
-# cancellation integration. Only Codex's external server and Windows task APIs
-# are fixture providers. The production dispatcher and all internal helpers run
+# cancellation integration. Codex's server, Windows task APIs and the checkout
+# search home are isolated fixtures. The dispatcher and all internal helpers run
 # unchanged in a fresh PowerShell child for every request, on Windows or Unix.
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent $PSScriptRoot
@@ -62,6 +62,7 @@ function Invoke-FixtureBridge([string]$Action,$Body=@{},[switch]$ExpectFailure){
     $start.Environment['CONTINUUM_TEST_TASKS']=$tasksFile
     $start.Environment['CONTINUUM_TEST_PROTOCOL_LOG']=$protocolLog
     $start.Environment['CONTINUUM_TEST_TASK_LOG']=$taskLog
+    $start.Environment['CONTINUUM_TEST_CHECKOUT_HOME']=Join-Path $fixture 'checkouts'
     $process=[Diagnostics.Process]::new()
     $process.StartInfo=$start
     try{
@@ -143,6 +144,9 @@ readline.createInterface({input:process.stdin}).on("line",line=>{
     @'
 param([string]$BridgePath,[string]$BridgeAction,[string]$EncodedPayload)
 $ErrorActionPreference='Stop'
+# Constrain the existing search-home parameter, not the discovery algorithm
+# or its deadline. The operator's repositories are not integration fixtures.
+$PSDefaultParameterValues['Find-SessionRepository:CheckoutHome']=$env:CONTINUUM_TEST_CHECKOUT_HOME
 # Only adapt the executable spelling on Unix; IsWindows and production code
 # are unchanged. Node still runs the real CodexUsage.js protocol client.
 if(-not $IsWindows){

@@ -121,7 +121,7 @@ try{
         'src/desktop/windows_bridge.ps1','src/backend/CodexRunEngine.ps1',
         'src/desktop/scripts/Get-PreviewMetadata.ps1','src/desktop/scripts/Initialize-WindowsRunner.ps1',
         'src/desktop/scripts/Install-WindowsIcon.ps1','src/desktop/scripts/Test-WindowsBuildPrerequisites.ps1',
-        'src/desktop/scripts/Invoke-PreviewBuild.ps1','tests/flutter-port-source.test.ps1',
+        'src/desktop/scripts/Invoke-PreviewBuild.ps1','src/desktop/scripts/BuildProcessOwner.ps1','tests/flutter-port-source.test.ps1',
         'tests/flutter-port-bridge.test.ps1','tests/windows-task-host.test.ps1','tests/flutter-windows-icon.test.ps1')){
         $path=Join-Path $source $relative
         [void](New-Item -ItemType Directory -Path (Split-Path -Parent $path) -Force)

@@ -76,6 +76,21 @@ namespace Continuum {
 '@
 }
 
+function Read-ContinuumBuildExitStatus {
+    param([Parameter(Mandatory)][string]$Path)
+    try {
+        return [int]::Parse([IO.File]::ReadAllText($Path),[Globalization.CultureInfo]::InvariantCulture)
+    } catch {
+        $failure=$_.Exception.GetBaseException()
+        # A published status can briefly be locked on Windows. Leave it
+        # pending under the caller's existing deadline; reject all other faults.
+        if($failure -is [IO.IOException] -and ($failure.HResult -band 0xFFFF) -in @(32,33)){
+            return $null
+        }
+        throw
+    }
+}
+
 # Run build tools with one deadline and a 16 MiB raw-output limit. A controlled
 # wrapper waits for ownership before it starts the tool, and stays alive after
 # the tool exits so descendants retaining pipes can always be cleaned up.
@@ -176,10 +191,12 @@ function Invoke-ContinuumBuildProcess {
                 }
             }
             if($null -eq $toolExitCode -and [IO.File]::Exists($statusPath)){
-                $toolExitCode=[int][IO.File]::ReadAllText($statusPath)
-                if($job){$job.Dispose();$job=$null}
-                else{[Continuum.BuildChildOwnership]::StopUnixGroup($process);$ownedGroup=$false}
-                $stopped=$true
+                $toolExitCode=Read-ContinuumBuildExitStatus -Path $statusPath
+                if($null -ne $toolExitCode){
+                    if($job){$job.Dispose();$job=$null}
+                    else{[Continuum.BuildChildOwnership]::StopUnixGroup($process);$ownedGroup=$false}
+                    $stopped=$true
+                }
             }
             if($exitTask.IsCompleted -and $null -eq $toolExitCode){throw 'Build process owner exited without reporting the tool result.'}
             if($exitTask.IsCompleted -and @($readers | Where-Object {$null -ne $_.Task}).Count -eq 0){break}

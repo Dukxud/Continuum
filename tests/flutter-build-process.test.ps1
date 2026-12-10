@@ -9,6 +9,35 @@ $count=0
 function Check([string]$Name,[scriptblock]$Body){& $Body;$script:count++;Write-Host "PASS $Name"}
 function Assert-That([bool]$Condition,[string]$Message){if(-not $Condition){throw $Message}}
 try{
+    Check 'invalid or missing build status is never accepted as success' {
+        $status=Join-Path $fixture 'status.txt'
+        foreach($text in @('','not-an-exit-code')){
+            [IO.File]::WriteAllText($status,$text)
+            $failed=$false
+            try{Read-ContinuumBuildExitStatus -Path $status | Out-Null}catch{$failed=$true}
+            Assert-That $failed 'Malformed status was accepted or treated as a transient lock.'
+        }
+        Remove-Item -LiteralPath $status
+        $failed=$false
+        try{Read-ContinuumBuildExitStatus -Path $status | Out-Null}catch{$failed=$true}
+        Assert-That $failed 'A missing status was silently treated as a sharing violation.'
+    }
+    if($IsWindows){
+        Check 'a Windows sharing lock leaves status pending until it is readable' {
+            $status=Join-Path $fixture 'locked-status.txt'
+            [IO.File]::WriteAllText($status,'37')
+            $held=[IO.File]::Open($status,[IO.FileMode]::Open,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None)
+            try{
+                $locked=$false
+                try{[IO.File]::ReadAllText($status) | Out-Null}catch{$locked=$true}
+                Assert-That $locked 'The fixture did not reproduce an actual Windows sharing violation.'
+                Assert-That ($null -eq (Read-ContinuumBuildExitStatus -Path $status)) 'A locked status was treated as a completed tool.'
+            }finally{$held.Dispose()}
+            Assert-That ((Read-ContinuumBuildExitStatus -Path $status) -eq 37) 'Published exit code was lost after releasing the lock.'
+            [IO.File]::WriteAllText($status,'0')
+            Assert-That ((Read-ContinuumBuildExitStatus -Path $status) -ceq 0) 'Zero exit code was confused with a pending status.'
+        }
+    }
     Check 'owned process host uses an auditable script file rather than an encoded command' {
         $implementation=[IO.File]::ReadAllText((Join-Path $root 'src/desktop/scripts/Invoke-PreviewBuild.ps1'))
         $owner=Join-Path $root 'src/desktop/scripts/BuildProcessOwner.ps1'
