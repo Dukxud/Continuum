@@ -43,7 +43,7 @@ For an auditable clean-checkout run, pass `-ExpectedCommit <full-sha>`. This che
 | Desktop state and views | `src/desktop/test/`: schedule logic, quota shapes, view changes, errors, history selection races, appearance, Shared panel |
 | JSON/Windows bridge | `flutter-port-bridge.test.ps1`: real subprocess responses with isolated application state |
 | Repository runtime paths | `repository-runtime-paths.test.ps1`: real Git checkouts with official Codex opaque path URIs, malformed path hints, persisted shell calls and thread settings; no Codex turn or scheduled task |
-| Desktop subprocess transport | `src/desktop/test/scheduler_process_test.dart`: actual PowerShell child and JSON dispatcher, error retention, Unicode Git paths, invalid stream bytes and stale-response protection |
+| Desktop subprocess transport | `src/desktop/test/scheduler_process_test.dart`: actual PowerShell child and JSON dispatcher, exact fixture bytes, Unicode success/error output under OEM encoding, malformed stdout/stderr, exit/start failures, bounded termination, error retention and stale-response protection |
 | Codex launch and shutdown | `codex-launch-runtime.test.js` and `shared-codex-launch.test.mjs`: native/npm entrypoints, bounded subprocess shutdown and inherited-pipe cleanup |
 | Scheduled execution | Worker identity, immutable runtime, task registration, cancellation, model/effort, quota continuation, and durable results |
 | Shared session protocol | Mock App Server, authenticated clients, routing, native client leases, completion and cleanup |

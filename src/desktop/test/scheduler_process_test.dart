@@ -8,6 +8,16 @@ import 'package:flutter_test/flutter_test.dart';
 
 const _sessionId = 'dddddddd-dddd-dddd-dddd-dddddddddddd';
 const _verificationError = 'Selected CLI conversation could not be verified.';
+const _unicodeResponse = '{"ok":true,"result":{"label":"élan 仓库"}}';
+const _malformedStderrResponse = r'''
+$errorStream = [Console]::OpenStandardError()
+$errorStream.Write([byte[]]@(255, 254), 0, 2)
+$errorStream.Flush()
+$outputBytes = [Text.Encoding]::UTF8.GetBytes('{"ok":true,"result":{"label":"élan 仓库"}}')
+$outputStream = [Console]::OpenStandardOutput()
+$outputStream.Write($outputBytes, 0, $outputBytes.Length)
+$outputStream.Flush()
+''';
 
 String? _findPowerShell() {
   final explicit = Platform.environment['CONTINUUM_TEST_PWSH'];
@@ -101,20 +111,29 @@ void main() {
         ]
         ..sessionId = _sessionId;
 
-      Future<Map<String, dynamic>> runScript(String script) {
+      List<String> scriptArguments(String script) {
         final file = File('${fixture.path}/response.ps1')
           ..writeAsStringSync(script);
+        return ['-NoLogo', '-NoProfile', '-NonInteractive', '-File', file.path];
+      }
+
+      Map<String, String> fixtureEnvironment() => {
+        'LOCALAPPDATA': '${fixture.path}/appdata',
+        'CODEX_HOME': '${fixture.path}/codex',
+      };
+
+      Future<Map<String, dynamic>> runScript(
+        String script, {
+        String action = 'select',
+        Duration? responseTimeout,
+      }) {
         return invokeSchedulerProcess(
-          'select',
+          action,
           executable: powerShell!,
-          arguments: [
-            '-NoLogo',
-            '-NoProfile',
-            '-NonInteractive',
-            '-File',
-            file.path,
-          ],
+          arguments: scriptArguments(script),
           workingDirectory: fixture.path,
+          environment: fixtureEnvironment(),
+          responseTimeout: responseTimeout,
         );
       }
 
@@ -179,16 +198,197 @@ void main() {
         );
       });
 
+      test('the response fixture emits exact UTF-8 stdout and malformed stderr bytes', () async {
+        final result = await Process.run(
+          powerShell!,
+          scriptArguments(_malformedStderrResponse),
+          workingDirectory: fixture.path,
+          environment: fixtureEnvironment(),
+          stdoutEncoding: null,
+          stderrEncoding: null,
+        );
+        expect(result.exitCode, 0);
+        expect(result.stdout, utf8.encode(_unicodeResponse));
+        expect(result.stderr, [255, 254]);
+      });
+
       test(
         'non-UTF8 stderr cannot discard an otherwise valid JSON response',
         () async {
-          final result = await runScript(r'''
-$errorStream = [Console]::OpenStandardError()
-$errorStream.Write([byte[]]@(255, 254), 0, 2)
-$errorStream.Flush()
-[Console]::Out.WriteLine('{"ok":true,"result":{"label":"élan 仓库"}}')
-''');
+          final result = await runScript(_malformedStderrResponse);
           expect(result['label'], 'élan 仓库');
+        },
+      );
+
+      test(
+        'the production bridge emits UTF-8 despite an inherited OEM encoding',
+        () async {
+          final settings = File(
+            '${fixture.path}/appdata/CodexResumeScheduler/settings.json',
+          );
+          settings.parent.createSync(recursive: true);
+          settings.writeAsStringSync(
+            jsonEncode({
+              'draft': {'message': 'élan 仓库'},
+            }),
+          );
+          final bridge = File('windows_bridge.ps1').absolute.path
+              .replaceAll("'", "''");
+          final result = await runScript('''
+if (\$IsWindows) { [Console]::OutputEncoding = [Text.Encoding]::GetEncoding(437) }
+function Get-ScheduledTask { param(\$TaskName) @() }
+& '$bridge' -Action load
+''', action: 'load');
+          final saved = result['settings'] as Map;
+          expect((saved['draft'] as Map)['message'], 'élan 仓库');
+        },
+      );
+
+      test('a nonzero exit rejects even a valid success response', () async {
+        await expectLater(
+          runScript('$_malformedStderrResponse\nexit 7'),
+          throwsA(
+            isA<SchedulerException>().having(
+              (error) => error.message,
+              'exit status',
+              contains('exit 7'),
+            ),
+          ),
+        );
+      });
+
+      test(
+        'a structured Unicode error survives malformed diagnostic bytes',
+        () async {
+          final script = _malformedStderrResponse.replaceFirst(
+            _unicodeResponse,
+            '{"ok":false,"error":"fixture élan 仓库"}',
+          );
+          for (final exit in [0, 9]) {
+            await expectLater(
+              runScript('$script\nexit $exit'),
+              throwsA(
+                isA<SchedulerException>().having(
+                  (error) => error.message,
+                  'bridge error',
+                  'fixture élan 仓库',
+                ),
+              ),
+            );
+          }
+        },
+      );
+
+      test(
+        'the production bridge preserves Unicode in an error response',
+        () async {
+          final blocked = File('${fixture.path}/blocked-élan 仓库')
+            ..writeAsStringSync('an isolated file, not a settings directory');
+          final bridge = File('windows_bridge.ps1').absolute.path
+              .replaceAll("'", "''");
+          final payload = base64Encode(
+            utf8.encode(
+              jsonEncode({
+                'draft': {'access': 'read-only'},
+              }),
+            ),
+          );
+          await expectLater(
+            runScript('''
+if (\$IsWindows) { [Console]::OutputEncoding = [Text.Encoding]::GetEncoding(437) }
+\$env:LOCALAPPDATA = '${blocked.path.replaceAll("'", "''")}'
+& '$bridge' -Action save -Payload '$payload'
+''', action: 'save'),
+            throwsA(
+              isA<SchedulerException>().having(
+                (error) => error.message,
+                'Unicode filesystem error',
+                contains('élan 仓库'),
+              ),
+            ),
+          );
+        },
+      );
+
+      for (final invalid in ['{', '[]', 'null']) {
+        test('malformed JSON response $invalid is rejected', () async {
+          await expectLater(
+            runScript("[Console]::Out.Write('$invalid')"),
+            throwsA(
+              isA<SchedulerException>().having(
+                (error) => error.message,
+                'JSON validation',
+                contains('JSON response'),
+              ),
+            ),
+          );
+        });
+      }
+
+      test(
+        'missing stdout retains exit status despite malformed stderr',
+        () async {
+          await expectLater(
+            runScript(r'''
+$stream = [Console]::OpenStandardError()
+$stream.Write([byte[]]@(255), 0, 1)
+$stream.Flush()
+exit 7
+'''),
+            throwsA(
+              isA<SchedulerException>().having(
+                (error) => error.message,
+                'response',
+                contains('No Scheduler select response (exit 7)'),
+              ),
+            ),
+          );
+        },
+      );
+
+      test(
+        'process startup failures do not expose payload arguments',
+        () async {
+          await expectLater(
+            invokeSchedulerProcess(
+              'select',
+              executable: '${fixture.path}/missing-pwsh',
+              arguments: ['private-payload-marker'],
+              workingDirectory: fixture.path,
+            ),
+            throwsA(
+              isA<SchedulerException>()
+                  .having(
+                    (error) => error.message,
+                    'startup',
+                    contains('Unable to start'),
+                  )
+                  .having(
+                    (error) => error.message,
+                    'payload',
+                    isNot(contains('private-payload-marker')),
+                  ),
+            ),
+          );
+        },
+      );
+
+      test(
+        'a silent child is still bounded by its response deadline',
+        () async {
+          await expectLater(
+            runScript(
+              'Start-Sleep -Seconds 10',
+              responseTimeout: const Duration(seconds: 1),
+            ),
+            throwsA(
+              isA<SchedulerException>().having(
+                (error) => error.message,
+                'deadline',
+                contains('timed out'),
+              ),
+            ),
+          );
         },
       );
 
@@ -218,6 +418,37 @@ $outputStream.Flush()
           );
         },
       );
+
+      test(
+        'a mutating request timeout retains its uncertain-outcome type',
+        () async {
+          await expectLater(
+            runScript(
+              'Start-Sleep -Seconds 10',
+              action: 'save',
+              responseTimeout: const Duration(seconds: 1),
+            ),
+            throwsA(isA<SchedulerOutcomeUncertain>()),
+          );
+        },
+      );
+
+      test('truncated multibyte stdout is rejected', () async {
+        await expectLater(
+          runScript(r'''
+$stream = [Console]::OpenStandardOutput()
+$stream.Write([byte[]]@(195), 0, 1)
+$stream.Flush()
+'''),
+          throwsA(
+            isA<SchedulerException>().having(
+              (error) => error.message,
+              'strict decoding',
+              contains('Invalid UTF-8'),
+            ),
+          ),
+        );
+      });
     },
     skip: powerShell == null
         ? 'PowerShell 7 is required; set CONTINUUM_TEST_PWSH to its executable.'
