@@ -7,6 +7,9 @@ param(
 )
 $ErrorActionPreference='Stop'
 try {
+    # Own the JSON wire encoding, including errors, independently of the
+    # redirected Windows host's inherited OEM console code page.
+    [Console]::OutputEncoding=[Text.UTF8Encoding]::new($false)
     $source=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
     $appDir=Join-Path $env:LOCALAPPDATA 'CodexResumeScheduler'
     # ConvertFrom-Json otherwise turns ISO strings into DateTime and loses the

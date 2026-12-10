@@ -228,11 +228,12 @@ Future<Map<String, dynamic>> invokeSchedulerProcess(
               : const Duration(seconds: 55)),
     );
   } on TimeoutException {
-    process.kill();
+    await _terminateSchedulerProcess(process, action);
     throw adapterTimeoutError(action);
   } on IOException catch (error) {
-    process.kill();
-    throw SchedulerException(
+    await _terminateSchedulerProcess(process, action);
+    throw adapterTransportError(
+      action,
       'Scheduler $action transport failed (${error.runtimeType}). '
       'Source: $workingDirectory',
     );
@@ -275,4 +276,18 @@ Future<Map<String, dynamic>> invokeSchedulerProcess(
   }
   final body = response['result'];
   return body is Map ? Map<String, dynamic>.from(body) : {'value': body};
+}
+
+Future<void> _terminateSchedulerProcess(Process process, String action) async {
+  process.kill();
+  // kill() requests termination; Windows can still hold the child's working
+  // directory until exit is acknowledged. Bound that acknowledgement too.
+  try {
+    await process.exitCode.timeout(const Duration(seconds: 5));
+  } on TimeoutException {
+    throw SchedulerOutcomeUncertain(
+      'Scheduler $action adapter exit could not be confirmed after termination. '
+      'Check Windows Scheduler and recent results before retrying.',
+    );
+  }
 }

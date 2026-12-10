@@ -65,6 +65,10 @@ A verified reported root has precedence and retains alternatives. Otherwise conf
 
 The Dart transport consumes child output and diagnostic streams immediately and applies its deadline to exit plus stream completion. Repository lookup exceptions remain attached to the repository field through successful usage refreshes. The metadata helper closes App Server input before bounded process-tree cleanup, so terminating an npm wrapper cannot leave the caller indefinitely waiting for inherited output pipes.
 
+The PowerShell dispatcher owns the JSON wire encoding: UTF-8 without a BOM, for both success and error responses. It sets this explicitly in the child process rather than inheriting a Windows OEM console encoding. Dart strictly validates stdout and drains diagnostic stderr as bytes; malformed stderr cannot invalidate valid JSON. On a transport failure or deadline, the adapter requests termination of its existing child and waits up to five seconds for exit acknowledgement. A transport I/O failure remains uncertain for every mutating action, including shared answers and opening a shared terminal, even when termination is confirmed: effects may precede the failure. Failure to confirm exit is reported as an uncertain outcome for all actions; no new worker ownership or retry policy is introduced.
+
+The build owner publishes its exit status atomically. A Windows sharing/lock violation while reading that status leaves the result pending under the existing build deadline; it is never interpreted as success. Missing, malformed, or otherwise unreadable status remains an error. Process containment and output limits are unchanged.
+
 ## Shared owner lifetime
 
 Continuum starts the owner for the saved conversation. GUI clients use its authenticated named pipe; a user-requested native TUI is a remote client of the same authenticated loopback App Server. This is not attachment to an arbitrary already-running CLI.

@@ -43,7 +43,7 @@ For an auditable clean-checkout run, pass `-ExpectedCommit <full-sha>`. This che
 | Desktop state and views | `src/desktop/test/`: schedule logic, quota shapes, view changes, errors, history selection races, appearance, Shared panel |
 | JSON/Windows bridge | `flutter-port-bridge.test.ps1`: real subprocess responses with isolated application state |
 | Repository runtime paths | `repository-runtime-paths.test.ps1`: real Git checkouts with official Codex opaque path URIs, malformed path hints, persisted shell calls and thread settings; no Codex turn or scheduled task |
-| Desktop subprocess transport | `src/desktop/test/scheduler_process_test.dart`: actual PowerShell child and JSON dispatcher, error retention, Unicode Git paths, invalid stream bytes and stale-response protection |
+| Desktop subprocess transport | `src/desktop/test/scheduler_process_test.dart`: actual PowerShell child and JSON dispatcher, exact fixture bytes, Unicode success/error output under OEM encoding, malformed stdout/stderr, exit/start failures, bounded termination, error retention and stale-response protection |
 | Codex launch and shutdown | `codex-launch-runtime.test.js` and `shared-codex-launch.test.mjs`: native/npm entrypoints, bounded subprocess shutdown and inherited-pipe cleanup |
 | Scheduled execution | Worker identity, immutable runtime, task registration, cancellation, model/effort, quota continuation, and durable results |
 | Shared session protocol | Mock App Server, authenticated clients, routing, native client leases, completion and cleanup |
@@ -53,7 +53,7 @@ For an auditable clean-checkout run, pass `-ExpectedCommit <full-sha>`. This che
 | Build source identity | `flutter-preview-source-identity.test.ps1`: actual Git root, worktree, modified/untracked source, archive inside an unrelated repository and malformed Git metadata |
 | Windows source prerequisites | `windows-build-prerequisites.test.ps1`: version/configuration contracts, Visual Studio result cardinality, actual bundled-Dart YAML and symbolic-link probes, distinct permission/filesystem failures |
 | Windows runner generation | `flutter-runner-generation.test.ps1`: genuine pinned Flutter generation in a bracketed/Unicode path, unchanged application source and dependency lock, overlapping-generator rejection and restoration after a real failed tool process; does not compile Windows code |
-| Bounded build processes | `flutter-build-process.test.ps1`: real subprocess output, no-newline bounds, concurrent streams, deadlines, descendant lifetime and stage/environment handling |
+| Bounded build processes | `flutter-build-process.test.ps1`: real subprocess output, no-newline bounds, concurrent streams, deadlines, descendant lifetime, locked/invalid exit-status files and stage/environment handling |
 | Package paths and ZIP bytes | `flutter-package-paths.test.ps1`: real literal-path copies and archive extraction, spaces/brackets/Unicode/hidden payload, invalid release input, no overwrite and exact cleanup ownership |
 | Complete runtime distribution | `flutter-preview-package.test.ps1`: one-to-one manifest coverage, required import/runtime payload, actual extracted bridge and the exact pinned legacy manifest |
 | PowerShell host propagation | `powershell-host-selection.test.ps1` and `windows-task-host.test.ps1`: active-host task arguments and a harmless real WScript fixture where Windows is available |

@@ -14,7 +14,7 @@ $fixture=Join-Path ([IO.Path]::GetTempPath()) ('continuum-runner-'+[guid]::NewGu
 $project=Join-Path $fixture 'candidate [é]/src/desktop'
 [void](New-Item -ItemType Directory -Path (Join-Path $project 'scripts') -Force)
 try{
-    foreach($file in @('Invoke-PreviewBuild.ps1','Test-WindowsBuildPrerequisites.ps1','Initialize-WindowsRunner.ps1','Install-WindowsIcon.ps1')){
+    foreach($file in @('Invoke-PreviewBuild.ps1','BuildProcessOwner.ps1','Test-WindowsBuildPrerequisites.ps1','Initialize-WindowsRunner.ps1','Install-WindowsIcon.ps1')){
         Copy-Item -LiteralPath (Join-Path $source "scripts/$file") -Destination (Join-Path $project 'scripts')
     }
     foreach($file in @('pubspec.yaml','pubspec.lock')){Copy-Item -LiteralPath (Join-Path $source $file) -Destination $project}

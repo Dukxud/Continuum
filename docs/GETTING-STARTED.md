@@ -47,6 +47,8 @@ If Flutter reports **Building with plugins requires symlink support**, open Wind
 
 Keep the source in a writable Windows location with a simple path. Flutter 3.47.9 rejects project-path characters `'#!$^&*=|,;<>?` because of CMake/MSBuild escaping; spaces and parentheses are allowed. Preserve the committed `pubspec.lock`. Package downloads or later compiler errors require their own diagnosis even after prerequisites pass.
 
+Use a short extraction path, such as `C:\src\Continuum`. A commit archive's long folder name plus nested plugin headers can exceed the Windows compiler's path limits. If compilation reports an existing plugin header as missing, move a fresh extraction to a shorter folder before building.
+
 Windows desktop support must be enabled in Flutter, and its configured build directory must resolve to the project's `build` folder. The preflight reports a conflicting project, global or environment setting and its recovery command; it does not change Flutter configuration. A relative `PUB_CACHE` resolves from `src/desktop`.
 
 ## Build the preview
