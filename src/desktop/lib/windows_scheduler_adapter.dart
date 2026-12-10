@@ -232,7 +232,8 @@ Future<Map<String, dynamic>> invokeSchedulerProcess(
     throw adapterTimeoutError(action);
   } on IOException catch (error) {
     await _terminateSchedulerProcess(process, action);
-    throw SchedulerException(
+    throw adapterTransportError(
+      action,
       'Scheduler $action transport failed (${error.runtimeType}). '
       'Source: $workingDirectory',
     );

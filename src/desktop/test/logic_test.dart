@@ -306,13 +306,28 @@ void main() {
   });
 
   test('adapter timeout never asserts failed registration or cancellation', () {
-    for (final action in ['schedule', 'cancel', 'save', 'hide']) {
+    for (final action in [
+      'schedule',
+      'cancel',
+      'save',
+      'hide',
+      'shared-answer',
+      'shared-open',
+    ]) {
       final outcome = adapterTimeoutError(action);
       expect(outcome, isA<SchedulerOutcomeUncertain>());
       expect(outcome.toString(), contains('Outcome uncertain'));
+      expect(
+        adapterTransportError(action, 'I/O failure'),
+        isA<SchedulerOutcomeUncertain>(),
+      );
     }
     expect(
       adapterTimeoutError('usage'),
+      isNot(isA<SchedulerOutcomeUncertain>()),
+    );
+    expect(
+      adapterTransportError('usage', 'I/O failure'),
       isNot(isA<SchedulerOutcomeUncertain>()),
     );
     expect(

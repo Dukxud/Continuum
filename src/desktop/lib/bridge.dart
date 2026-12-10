@@ -20,9 +20,27 @@ class SchedulerOutcomeUncertain extends SchedulerException {
   SchedulerOutcomeUncertain(super.message);
 }
 
+const _mutations = {
+  'schedule',
+  'cancel',
+  'save',
+  'hide',
+  'shared-answer',
+  'shared-open',
+};
+
+SchedulerException adapterTransportError(String action, String detail) {
+  if (_mutations.contains(action)) {
+    return SchedulerOutcomeUncertain(
+      'Outcome uncertain: $detail '
+      'Check Windows Scheduler and recent results before retrying.',
+    );
+  }
+  return SchedulerException(detail);
+}
+
 SchedulerException adapterTimeoutError(String action) {
-  const mutations = {'schedule', 'cancel', 'save', 'hide'};
-  if (mutations.contains(action)) {
+  if (_mutations.contains(action)) {
     return SchedulerOutcomeUncertain(
       'Outcome uncertain: $action exceeded the response limit. '
       'Check Windows Scheduler and recent results before retrying.',
